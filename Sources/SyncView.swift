@@ -71,14 +71,27 @@ struct SyncView: View {
             let files = try await client.contentsOfDirectory(atPath: folder)
             for file in files {
                 guard let name = file[.nameKey] as? String,
-                      name.hasSuffix(".json") else { continue }
+                    name.hasSuffix(".json") || name.hasSuffix(".profile") else { continue }
                 let data = try await client.contents(atPath: "\(folder)/\(name)", progress: nil)
-                store.merge(try JSONDecoder().decode([Job].self, from: data))
+                if name.hasSuffix(".json") {
+                    store.merge(try JSONDecoder().decode([Job].self, from: data))
+                } else {
+                    let other = try JSONDecoder().decode(BusinessProfile.self, from: data)
+                    if (other.updated ?? .distantPast) > (store.profile.updated ?? .distantPast) {
+                        store.profile = other
+                    }
+                }
             }
             let mine = "\(folder)/\(deviceID).json"
             try? await client.removeFile(atPath: mine)
             try await client.write(data: try JSONEncoder().encode(store.jobs),
-                                   toPath: mine, progress: nil)
+                                toPath: mine, progress: nil)
+            if store.profile.updated != nil {
+                let path = "\(folder)/\(deviceID).profile"
+                try? await client.removeFile(atPath: path)
+                try await client.write(data: try JSONEncoder().encode(store.profile),
+                                    toPath: path, progress: nil)
+            }
             status = "Synced."
         } catch {
             status = "Sync failed: \(error.localizedDescription)"

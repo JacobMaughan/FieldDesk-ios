@@ -9,6 +9,7 @@ struct FieldDeskApp: App {
                 JobsView().tabItem { Label("Jobs", systemImage: "wrench.and.screwdriver") }
                 InvoicesView().tabItem { Label("Invoices", systemImage: "doc.text") }
                 SyncView().tabItem { Label("Sync", systemImage: "arrow.triangle.2.circlepath") }
+                BusinessView().tabItem { Label("Business", systemImage: "building.2") }
             }
             .environment(store)
         }

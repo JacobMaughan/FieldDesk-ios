@@ -1,26 +1,82 @@
 import SwiftUI
 
+func money(_ value: Double) -> String {
+    value.formatted(.currency(code: "USD"))
+}
+
 struct InvoicesView: View {
     @Environment(Store.self) private var store
 
     var body: some View {
         NavigationStack {
             List(store.visible) { job in
-                ShareLink(item: invoice(job)) {
-                    LabeledContent(job.title, value: job.total.formatted(.currency(code: "USD")))
+                NavigationLink {
+                    InvoiceView(jobID: job.id)
+                } label: {
+                    LabeledContent(job.title, value: job.paid == true ? "Paid" : "Unpaid")
                 }
             }
             .navigationTitle("Invoices")
         }
     }
+}
 
-    private func invoice(_ job: Job) -> String {
-        """
-        Invoice for \(job.client)
-        Job: \(job.title)
-        Hours: \(String(format: "%.2f", job.hours))
-        Rate: \(job.rate.formatted(.currency(code: "USD")))
-        Total: \(job.total.formatted(.currency(code: "USD")))
-        """
+struct InvoiceView: View {
+    @Environment(Store.self) private var store
+    let jobID: Job.ID
+    @State private var name = ""
+    @State private var quantity = "1"
+    @State private var price = ""
+    @State private var pdf: URL?
+
+    var body: some View {
+        if let job = store.jobs.first(where: { $0.id == jobID }) {
+            Form {
+                Section("Materials and charges") {
+                    ForEach(job.materials ?? []) { item in
+                        LabeledContent("\(item.name) x \(item.quantity.formatted())",
+                                       value: money(item.total))
+                    }
+                    .onDelete { offsets in
+                        change(job) { $0.materials?.remove(atOffsets: offsets) }
+                    }
+                    TextField("Item", text: $name)
+                    LabeledContent("Quantity") {
+                        TextField("1", text: $quantity).keyboardType(.decimalPad)
+                    }
+                    LabeledContent("Price each") {
+                        TextField("0.00", text: $price).keyboardType(.decimalPad)
+                    }
+                    Button("Add item") {
+                        guard let q = number(quantity), let p = number(price) else { return }
+                        change(job) {
+                            $0.materials = ($0.materials ?? [])
+                                + [Material(name: name, quantity: q, price: p)]
+                        }
+                        name = ""; quantity = "1"; price = ""
+                    }
+                    .disabled(name.isEmpty || number(price) == nil)
+                }
+                Section {
+                    Toggle("Paid", isOn: Binding(
+                        get: { job.paid == true },
+                        set: { value in change(job) { $0.paid = value } }))
+                    Button("Create PDF") { pdf = makeInvoice(job, store.profile) }
+                    if let pdf { ShareLink("Share invoice", item: pdf) }
+                }
+            }
+            .navigationTitle(job.title)
+        }
+    }
+
+    private func number(_ text: String) -> Double? {
+        Double(text.replacingOccurrences(of: ",", with: "."))
+    }
+
+    private func change(_ job: Job, _ edit: (inout Job) -> Void) {
+        var copy = job
+        edit(&copy)
+        store.update(copy)
+        pdf = nil
     }
 }

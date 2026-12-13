@@ -42,6 +42,8 @@ struct Job: Identifiable, Codable {
     var notes: String?
     var status: JobStatus?
     var updated: Date?
+    var materials: [Material]?
+    var paid: Bool?
     var log: [TimeEntry] { entries.filter { $0.deleted != true } }
     var isRunning: Bool { log.contains { $0.end == nil && $0.isMine } }
     var working: [String] { log.filter { $0.end == nil }.map(\.displayName) }
@@ -52,6 +54,7 @@ struct Job: Identifiable, Codable {
 @Observable
 final class Store {
     var jobs: [Job] = [] { didSet { save() } }
+    var profile = BusinessProfile.load() { didSet { profile.store() } }
     var visible: [Job] { jobs.filter { $0.deleted != true } }
     private let url = URL.documentsDirectory.appending(path: "jobs.json")
 
