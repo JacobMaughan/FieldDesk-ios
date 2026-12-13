@@ -11,18 +11,23 @@ struct JobsView: View {
         NavigationStack {
             List {
                 ForEach(store.visible) { job in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(job.title).font(.headline)
-                            Text(job.client).foregroundStyle(.secondary)
-                            Text("\(job.hours, specifier: "%.2f") hours").font(.caption)
+                    NavigationLink {
+                        JobDetailView(job: job)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(job.title).font(.headline)
+                                Text(job.client).foregroundStyle(.secondary)
+                                Text("\((job.status ?? .scheduled).rawValue), \(job.hours, specifier: "%.2f") hours")
+                                    .font(.caption)
+                            }
+                            Spacer()
+                            Button(job.isRunning ? "Clock out" : "Clock in") {
+                                store.toggleClock(job.id)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(job.isRunning ? .red : .green)
                         }
-                        Spacer()
-                        Button(job.isRunning ? "Clock out" : "Clock in") {
-                            store.toggleClock(job.id)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(job.isRunning ? .red : .green)
                     }
                 }
                 .onDelete { store.delete($0) }
