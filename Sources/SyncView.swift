@@ -3,7 +3,7 @@ import Security
 import AMSMB2
 
 enum Keychain {
-    private static let query: [String: any] = [
+    private static let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrAccount as String: "smbPassword"
     ]
