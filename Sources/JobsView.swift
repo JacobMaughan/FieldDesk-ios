@@ -20,6 +20,9 @@ struct JobsView: View {
                                 Text(job.client).foregroundStyle(.secondary)
                                 Text("\((job.status ?? .scheduled).rawValue), \(job.hours, specifier: "%.2f") hours")
                                     .font(.caption)
+                                if !job.working.isEmpty {
+                                    Text("Working: " + job.working.joined(separator: ", ")).font(.caption)
+                                }
                             }
                             Spacer()
                             Button(job.isRunning ? "Clock out" : "Clock in") {

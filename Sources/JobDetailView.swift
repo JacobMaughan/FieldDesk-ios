@@ -25,6 +25,9 @@ struct JobDetailView: View {
                     ForEach(JobStatus.allCases, id: \.self) { Text($0.rawValue) }
                 }
             }
+            Section {
+                NavigationLink("Time log") { TimeLogView(jobID: draft.id) }
+            }
             Section("Contact") {
                 TextField("Address", text: text(\.address))
                 TextField("Phone", text: text(\.phone)).keyboardType(.phonePad)

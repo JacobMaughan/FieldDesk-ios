@@ -13,8 +13,15 @@ struct TimeEntry: Identifiable, Codable {
     var start = Date()
     var end: Date?
     var worker: String?
+    var name: String?
+    var deleted: Bool?
+    var updated: Date?
     var isMine: Bool { worker == nil || worker == deviceID }
-    var hours: Double { (end ?? Date()).timeIntervalSince(start) / 3600 }
+    var hours: Double { max(0, (end ?? Date()).timeIntervalSince(start)) / 3600 }
+    var displayName: String {
+        if let name, !name.isEmpty { return name }
+        return "Unnamed"
+    }
 }
 
 enum JobStatus: String, Codable, CaseIterable {
@@ -35,8 +42,10 @@ struct Job: Identifiable, Codable {
     var notes: String?
     var status: JobStatus?
     var updated: Date?
-    var isRunning: Bool { entries.contains { $0.end == nil && $0.isMine } }
-    var hours: Double { entries.reduce(0) { $0 + $1.hours } }
+    var log: [TimeEntry] { entries.filter { $0.deleted != true } }
+    var isRunning: Bool { log.contains { $0.end == nil && $0.isMine } }
+    var working: [String] { log.filter { $0.end == nil }.map(\.displayName) }
+    var hours: Double { log.reduce(0) { $0 + $1.hours } }
     var total: Double { hours * rate }
 }
 
@@ -64,7 +73,6 @@ final class Store {
         }
     }
 
-    // Saves edited details without touching time entries
     func update(_ edited: Job) {
         guard let i = jobs.firstIndex(where: { $0.id == edited.id }) else { return }
         var job = edited
@@ -74,12 +82,25 @@ final class Store {
         jobs[i] = job
     }
 
-    func toggleClock(_ id: Job.ID) {
+    func saveEntry(_ entry: TimeEntry, job id: Job.ID) {
         guard let i = jobs.firstIndex(where: { $0.id == id }) else { return }
-        if let e = jobs[i].entries.firstIndex(where: { $0.end == nil && $0.isMine }) {
-            jobs[i].entries[e].end = Date()
+        var new = entry
+        new.updated = Date()
+        if let k = jobs[i].entries.firstIndex(where: { $0.id == new.id }) {
+            jobs[i].entries[k] = new
         } else {
-            jobs[i].entries.append(TimeEntry(worker: deviceID))
+            jobs[i].entries.append(new)
+        }
+    }
+
+    func toggleClock(_ id: Job.ID) {
+        guard let job = jobs.first(where: { $0.id == id }) else { return }
+        if var open = job.log.first(where: { $0.end == nil && $0.isMine }) {
+            open.end = Date()
+            saveEntry(open, job: id)
+        } else {
+            let name = UserDefaults.standard.string(forKey: "workerName")
+            saveEntry(TimeEntry(worker: deviceID, name: name), job: id)
         }
     }
 
@@ -95,11 +116,14 @@ final class Store {
             merged.deleted = mine.deleted == true || other.deleted == true
             merged.entries = mine.entries
             for entry in other.entries {
-                if let k = merged.entries.firstIndex(where: { $0.id == entry.id }) {
-                    if merged.entries[k].end == nil { merged.entries[k] = entry }
-                } else {
+                guard let k = merged.entries.firstIndex(where: { $0.id == entry.id }) else {
                     merged.entries.append(entry)
+                    continue
                 }
+                let old = merged.entries[k]
+                let newer = (entry.updated ?? .distantPast) > (old.updated ?? .distantPast)
+                let closesOld = entry.updated == nil && old.updated == nil && old.end == nil
+                if newer || closesOld { merged.entries[k] = entry }
             }
             result[i] = merged
         }

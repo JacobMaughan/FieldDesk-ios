@@ -27,6 +27,7 @@ struct SyncView: View {
     @AppStorage("server") private var server = ""
     @AppStorage("share") private var share = ""
     @AppStorage("user") private var user = ""
+    @AppStorage("workerName") private var workerName = ""
     @State private var password = Keychain.load()
     @State private var status = ""
     @State private var busy = false
@@ -34,6 +35,8 @@ struct SyncView: View {
     var body: some View {
         NavigationStack {
             Form {
+                TextField("Your name", text: $workerName)
+                    .textInputAutocapitalization(.words)
                 TextField("Server IP, e.g. 192.168.1.10", text: $server)
                 TextField("Share name", text: $share)
                 TextField("Username", text: $user)
