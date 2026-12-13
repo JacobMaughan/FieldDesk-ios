@@ -5,9 +5,10 @@ struct JobsView: View {
     @State private var adding = false
     @State private var mineOnly = false
     @State private var title = ""
-    @State private var client = ""
+    @State private var clientID: UUID?
+    @State private var showDone = false
     @State private var rate = "75"
-    private let groups = ["Overdue", "Today", "Upcoming", "Unscheduled", "Done"]
+    private let groups = ["Overdue", "Today", "Upcoming", "Unscheduled"]
 
     private func group(_ job: Job) -> String {
         if job.status == .done { return "Done" }
@@ -25,11 +26,16 @@ struct JobsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Picker("Show", selection: $showDone) {
+                    Text("Active").tag(false)
+                    Text("Completed").tag(true)
+                }
+                .pickerStyle(.segmented)
                 Toggle("My jobs only", isOn: $mineOnly)
-                ForEach(groups, id: \.self) { name in
+                ForEach(showDone ? ["Done"] : groups, id: \.self) { name in
                     let list = jobs(in: name)
                     if !list.isEmpty {
-                        Section(name) {
+                        Section(name == "Done" ? "Completed" : name) {
                             ForEach(list) { row($0) }
                                 .onDelete { store.delete($0.map { list[$0].id }) }
                         }
@@ -66,15 +72,29 @@ struct JobsView: View {
         }
     }
 
+    private func addJob() {
+        let saved = store.clients.first { $0.id == clientID }
+        var job = Job(title: title, client: saved?.name ?? "", rate: number(rate) ?? 0)
+        job.clientID = saved?.id
+        job.phone = saved?.phone
+        job.address = saved?.address
+        store.jobs.append(job)
+        title = ""; clientID = nil; adding = false
+    }
+
     private var addSheet: some View {
         NavigationStack {
             Form {
                 TextField("Job title", text: $title)
-                TextField("Client", text: $client)
+                Picker("Client", selection: $clientID) {
+                    Text("None").tag(UUID?.none)
+                    ForEach(store.activeClients) { Text($0.name).tag(Optional($0.id)) }
+                }
                 LabeledContent("Hourly rate") {
                     TextField("Rate", text: $rate).keyboardType(.decimalPad)
                 }
             }
+            .keyboardDone()
             .navigationTitle("New job")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -82,8 +102,7 @@ struct JobsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.jobs.append(Job(title: title, client: client, rate: number(rate) ?? 0))
-                        title = ""; client = ""; adding = false
+                        addJob()
                     }
                     .disabled(title.isEmpty)
                 }

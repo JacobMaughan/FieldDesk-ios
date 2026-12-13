@@ -73,11 +73,14 @@ final class Syncer {
             try? await client.createDirectory(atPath: folder)
             let files = try await client.contentsOfDirectory(atPath: folder)
             let decoder = JSONDecoder()
+            var names = Set<String>()
             for file in files {
                 guard let name = file[.nameKey] as? String,
                       let data = try? await client.contents(
                         atPath: "\(folder)/\(name)", progress: nil) else { continue }
-                if name.hasSuffix(".json"), let jobs = try? decoder.decode([Job].self, from: data) {
+                if name.hasSuffix(".name"), let person = try? decoder.decode([String].self, from: data) {
+                    names.formUnion(person)
+                } else if name.hasSuffix(".json"), let jobs = try? decoder.decode([Job].self, from: data) {
                     store.merge(jobs)
                 } else if name.hasSuffix(".clients"),
                           let clients = try? decoder.decode([Client].self, from: data) {
@@ -88,6 +91,8 @@ final class Syncer {
                     store.profile = other
                 }
             }
+            if !myName.isEmpty { names.insert(myName) }
+            store.team = names.sorted()
             let sending = fingerprint(store)
             func put<T: Encodable>(_ value: T, _ ext: String) async throws {
                 let path = "\(folder)/\(deviceID).\(ext)"
@@ -96,6 +101,7 @@ final class Syncer {
                                        toPath: path, progress: nil)
             }
             try await put(store.jobs, "json")
+            try await put([myName].filter { !$0.isEmpty }, "name")
             try await put(store.clients, "clients")
             if store.profile.updated != nil { try await put(store.profile, "profile") }
             synced = sending
@@ -144,6 +150,7 @@ struct SyncView: View {
             }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            .keyboardDone()
             .navigationTitle("Sync")
         }
     }

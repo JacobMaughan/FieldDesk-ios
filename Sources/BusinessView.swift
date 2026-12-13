@@ -40,6 +40,7 @@ struct BusinessView: View {
                 }
                 Text(status)
             }
+            .keyboardDone()
             .navigationTitle("Business")
             .onAppear {
                 draft = store.profile

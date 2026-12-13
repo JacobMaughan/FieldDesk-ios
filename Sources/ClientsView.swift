@@ -72,6 +72,7 @@ struct ClientEditor: View {
                 TextField("Email", text: $client.email).keyboardType(.emailAddress)
                 TextField("Address", text: $client.address, axis: .vertical)
             }
+            .keyboardDone()
             .navigationTitle("Client")
             .toolbar {
                 Button("Save") { store.saveClient(client); dismiss() }

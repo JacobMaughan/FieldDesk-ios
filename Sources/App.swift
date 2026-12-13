@@ -12,7 +12,7 @@ struct FieldDeskApp: App {
             TabView {
                 JobsView().tabItem { Label("Jobs", systemImage: "wrench.and.screwdriver") }
                 ClientsView().tabItem { Label("Clients", systemImage: "person.2") }
-                InvoicesView().tabItem { Label("Billing", systemImage: "doc.text") }
+                InvoicesView().tabItem { Label("Invoices", systemImage: "doc.text") }
                 SyncView()
                     .tabItem { Label("Sync", systemImage: "arrow.triangle.2.circlepath") }
                     .badge(syncer.failed ? Text("!") : nil)

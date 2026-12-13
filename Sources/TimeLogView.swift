@@ -60,6 +60,7 @@ struct EntryEditor: View {
                         get: { entry.end ?? Date() }, set: { entry.end = $0 }))
                 }
             }
+            .keyboardDone()
             .navigationTitle("Time entry")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -9,7 +9,7 @@ let deviceID: String = {
 
 var myName: String { UserDefaults.standard.string(forKey: "workerName") ?? "" }
 
-struct TimeEntry: Identifiable, Codable {
+struct TimeEntry: Identifiable, Codable, Equatable {
     var id = UUID()
     var start = Date()
     var end: Date?
@@ -28,7 +28,7 @@ enum JobStatus: String, Codable, CaseIterable {
     case done = "Done"
 }
 
-struct Material: Identifiable, Codable {
+struct Material: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String
     var quantity: Double
@@ -36,7 +36,7 @@ struct Material: Identifiable, Codable {
     var total: Double { quantity * price }
 }
 
-struct Job: Identifiable, Codable {
+struct Job: Identifiable, Codable, Equatable {
     var id = UUID()
     var title: String
     var client: String
@@ -54,6 +54,8 @@ struct Job: Identifiable, Codable {
     var date: Date?
     var assigned: String?
     var estimateHours: Double?
+    var sent: Date?
+    var sentTotal: Double?
     var log: [TimeEntry] { entries.filter { $0.deleted != true } }
     var isRunning: Bool { log.contains { $0.end == nil && $0.isMine } }
     var working: [String] { log.filter { $0.end == nil }.map(\.displayName) }
@@ -84,6 +86,15 @@ struct BusinessProfile: Codable {
     var taxLabor = false
     var taxMaterials = false
     var updated: Date?
+}
+
+extension Job {
+    func total(_ business: BusinessProfile) -> Double {
+        let labor = (hours * 100).rounded() / 100 * rate
+        let parts = (materials ?? []).reduce(0) { $0 + $1.total }
+        let taxable = (business.taxLabor ? labor : 0) + (business.taxMaterials ? parts : 0)
+        return labor + parts + (taxable * business.taxRate).rounded() / 100
+    }
 }
 
 func number(_ text: String) -> Double? {

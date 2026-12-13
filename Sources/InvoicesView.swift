@@ -3,84 +3,87 @@ import SwiftUI
 struct InvoicesView: View {
     @Environment(Store.self) private var store
 
+    private func sent(paid: Bool) -> [Job] {
+        store.visible
+            .filter { $0.sent != nil && ($0.paid == true) == paid }
+            .sorted { ($0.sent ?? .distantPast) > ($1.sent ?? .distantPast) }
+    }
+
     var body: some View {
         NavigationStack {
-            List(store.visible) { job in
+            List {
+                section("Unpaid", sent(paid: false))
+                section("Paid", sent(paid: true))
+            }
+            .navigationTitle("Invoices sent")
+        }
+    }
+
+    private func section(_ title: String, _ jobs: [Job]) -> some View {
+        Section(title) {
+            ForEach(jobs) { job in
                 NavigationLink {
-                    InvoiceView(jobID: job.id)
+                    BillingView(jobID: job.id)
                 } label: {
-                    LabeledContent(job.title, value: job.paid == true ? "Paid" : "Unpaid")
+                    VStack(alignment: .leading) {
+                        Text(job.title).font(.headline)
+                        Text("\(job.client), \(money(job.sentTotal ?? 0))")
+                        if let date = job.sent {
+                            Text("Sent " + date.formatted(date: .abbreviated, time: .omitted))
+                                .font(.caption)
+                        }
+                    }
                 }
             }
-            .navigationTitle("Billing")
         }
     }
 }
 
-struct InvoiceView: View {
+struct BillingView: View {
     @Environment(Store.self) private var store
     let jobID: Job.ID
-    @State private var name = ""
-    @State private var quantity = "1"
-    @State private var price = ""
     @State private var estimate = ""
     @State private var pdf: URL?
 
     var body: some View {
         if let job = store.jobs.first(where: { $0.id == jobID }) {
             Form {
-                Section("Materials and charges") {
-                    ForEach(job.materials ?? []) { item in
-                        LabeledContent("\(item.name) x \(item.quantity.formatted())",
-                                       value: money(item.total))
-                    }
-                    .onDelete { offsets in
-                        change(job) { $0.materials?.remove(atOffsets: offsets) }
-                    }
-                    TextField("Item", text: $name)
-                    LabeledContent("Quantity") {
-                        TextField("1", text: $quantity).keyboardType(.decimalPad)
-                    }
-                    LabeledContent("Price each") {
-                        TextField("0.00", text: $price).keyboardType(.decimalPad)
-                    }
-                    Button("Add item") {
-                        guard let q = number(quantity), let p = number(price) else { return }
-                        change(job) {
-                            $0.materials = ($0.materials ?? [])
-                                + [Material(name: name, quantity: q, price: p)]
-                        }
-                        name = ""; quantity = "1"; price = ""
-                    }
-                    .disabled(name.isEmpty || number(price) == nil)
-                }
-                Section("Estimate") {
-                    LabeledContent("Estimated hours") {
-                        TextField("0", text: $estimate).keyboardType(.decimalPad)
-                    }
-                    Button("Create estimate PDF") {
-                        let hours = number(estimate) ?? 0
-                        change(job) { $0.estimateHours = hours }
-                        pdf = makePDF(job, store.profile, estimateHours: hours)
-                    }
-                }
-                Section("Invoice") {
-                    Toggle("Paid", isOn: Binding(
-                        get: { job.paid == true },
-                        set: { value in change(job) { $0.paid = value } }))
-                    Button("Create invoice PDF") { pdf = makePDF(job, store.profile) }
-                }
+                estimateSection(job)
+                invoiceSection(job)
                 if let pdf { ShareLink("Share \(pdf.lastPathComponent)", item: pdf) }
             }
-            .navigationTitle(job.title)
+            .keyboardDone()
+            .navigationTitle("Billing")
             .onAppear { estimate = job.estimateHours.map { String($0) } ?? "" }
         }
     }
 
-    private func change(_ job: Job, _ edit: (inout Job) -> Void) {
-        var copy = job
-        edit(&copy)
-        store.update(copy)
-        pdf = nil
+    private func estimateSection(_ job: Job) -> some View {
+        Section("Estimate") {
+            LabeledContent("Estimated hours") {
+                TextField("0", text: $estimate).keyboardType(.decimalPad)
+            }
+            Button("Create estimate PDF") {
+                let hours = number(estimate) ?? 0
+                store.change(jobID) { $0.estimateHours = hours }
+                pdf = makePDF(job, store.profile, estimateHours: hours)
+            }
+        }
+    }
+
+    private func invoiceSection(_ job: Job) -> some View {
+        Section("Invoice") {
+            LabeledContent("Current total", value: money(job.total(store.profile)))
+            Button("Create invoice PDF") { pdf = makePDF(job, store.profile) }
+            Button(job.sent == nil ? "Mark as sent" : "Mark as sent again") {
+                let total = job.total(store.profile)
+                store.change(jobID) { $0.sent = Date(); $0.sentTotal = total }
+            }
+            if job.sent != nil {
+                Toggle("Paid", isOn: Binding(
+                    get: { job.paid == true },
+                    set: { value in store.change(jobID) { $0.paid = value } }))
+            }
+        }
     }
 }

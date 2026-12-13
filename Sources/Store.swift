@@ -6,6 +6,7 @@ final class Store {
     var jobs: [Job] = [] { didSet { try? JSONEncoder().encode(jobs).write(to: url, options: .atomic) } }
     var clients: [Client] = [] { didSet { keep(clients, "clients") } }
     var profile = BusinessProfile() { didSet { keep(profile, "profile") } }
+    var team: [String] = [] { didSet { keep(team, "team") } }
     var visible: [Job] { jobs.filter { $0.deleted != true } }
     var activeClients: [Client] {
         clients.filter { $0.deleted != true }.sorted { $0.name < $1.name }
@@ -16,6 +17,7 @@ final class Store {
         if let data = try? Data(contentsOf: url),
            let saved = try? JSONDecoder().decode([Job].self, from: data) { jobs = saved }
         clients = stored("clients") ?? []
+        team = stored("team") ?? []
         profile = stored("profile") ?? BusinessProfile()
     }
 
@@ -35,6 +37,20 @@ final class Store {
         var job = edited
         job.entries = jobs[i].entries
         job.deleted = jobs[i].deleted
+        // Charges and billing are saved through change(_:_:)
+        job.materials = jobs[i].materials
+        job.estimateHours = jobs[i].estimateHours
+        job.paid = jobs[i].paid
+        job.sent = jobs[i].sent
+        job.sentTotal = jobs[i].sentTotal
+        job.updated = Date()
+        jobs[i] = job
+    }
+
+    func change(_ id: Job.ID, _ edit: (inout Job) -> Void) {
+        guard let i = jobs.firstIndex(where: { $0.id == id }) else { return }
+        var job = jobs[i]
+        edit(&job)
         job.updated = Date()
         jobs[i] = job
     }
