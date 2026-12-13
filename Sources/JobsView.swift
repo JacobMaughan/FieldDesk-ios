@@ -10,7 +10,7 @@ struct JobsView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(store.jobs) { job in
+                ForEach(store.visible) { job in
                     HStack {
                         VStack(alignment: .leading) {
                             Text(job.title).font(.headline)
@@ -25,7 +25,7 @@ struct JobsView: View {
                         .tint(job.isRunning ? .red : .green)
                     }
                 }
-                .onDelete { store.jobs.remove(atOffsets: $0) }
+                .onDelete { store.delete($0) }
             }
             .navigationTitle("Jobs")
             .toolbar { Button("Add job") { adding = true } }

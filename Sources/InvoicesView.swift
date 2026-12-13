@@ -5,7 +5,7 @@ struct InvoicesView: View {
 
     var body: some View {
         NavigationStack {
-            List(store.jobs) { job in
+            List(store.visible) { job in
                 ShareLink(item: invoice(job)) {
                     LabeledContent(job.title, value: job.total.formatted(.currency(code: "USD")))
                 }
