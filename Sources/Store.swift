@@ -48,7 +48,7 @@ final class Store {
 
     func delete(_ offsets: IndexSet) {
         let ids = offsets.map { visible[$0].id }
-        for i in jobs.indices where ids.contain(jobs[i].id) {
+        for i in jobs.indices where ids.contains(jobs[i].id) {
             jobs[i].deleted = true
         }
     }
