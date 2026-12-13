@@ -1,9 +1,5 @@
 import SwiftUI
 
-func money(_ value: Double) -> String {
-    value.formatted(.currency(code: "USD"))
-}
-
 struct InvoicesView: View {
     @Environment(Store.self) private var store
 
@@ -16,7 +12,7 @@ struct InvoicesView: View {
                     LabeledContent(job.title, value: job.paid == true ? "Paid" : "Unpaid")
                 }
             }
-            .navigationTitle("Invoices")
+            .navigationTitle("Billing")
         }
     }
 }
@@ -27,6 +23,7 @@ struct InvoiceView: View {
     @State private var name = ""
     @State private var quantity = "1"
     @State private var price = ""
+    @State private var estimate = ""
     @State private var pdf: URL?
 
     var body: some View {
@@ -57,20 +54,27 @@ struct InvoiceView: View {
                     }
                     .disabled(name.isEmpty || number(price) == nil)
                 }
-                Section {
+                Section("Estimate") {
+                    LabeledContent("Estimated hours") {
+                        TextField("0", text: $estimate).keyboardType(.decimalPad)
+                    }
+                    Button("Create estimate PDF") {
+                        let hours = number(estimate) ?? 0
+                        change(job) { $0.estimateHours = hours }
+                        pdf = makePDF(job, store.profile, estimateHours: hours)
+                    }
+                }
+                Section("Invoice") {
                     Toggle("Paid", isOn: Binding(
                         get: { job.paid == true },
                         set: { value in change(job) { $0.paid = value } }))
-                    Button("Create PDF") { pdf = makeInvoice(job, store.profile) }
-                    if let pdf { ShareLink("Share invoice", item: pdf) }
+                    Button("Create invoice PDF") { pdf = makePDF(job, store.profile) }
                 }
+                if let pdf { ShareLink("Share \(pdf.lastPathComponent)", item: pdf) }
             }
             .navigationTitle(job.title)
+            .onAppear { estimate = job.estimateHours.map { String($0) } ?? "" }
         }
-    }
-
-    private func number(_ text: String) -> Double? {
-        Double(text.replacingOccurrences(of: ",", with: "."))
     }
 
     private func change(_ job: Job, _ edit: (inout Job) -> Void) {

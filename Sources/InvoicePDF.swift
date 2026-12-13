@@ -1,8 +1,9 @@
 import UIKit
 
-func makeInvoice(_ job: Job, _ business: BusinessProfile) -> URL? {
-    let number = "INV-" + job.id.uuidString.prefix(6)
-    let hours = (job.hours * 100).rounded() / 100
+func makePDF(_ job: Job, _ business: BusinessProfile, estimateHours: Double? = nil) -> URL? {
+    let isEstimate = estimateHours != nil
+    let number = (isEstimate ? "EST-" : "INV-") + job.id.uuidString.prefix(6)
+    let hours = ((estimateHours ?? job.hours) * 100).rounded() / 100
     let labor = hours * job.rate
     let materials = job.materials ?? []
     let parts = materials.reduce(0) { $0 + $1.total }
@@ -17,7 +18,7 @@ func makeInvoice(_ job: Job, _ business: BusinessProfile) -> URL? {
             var y: CGFloat = 40
 
             func line(_ left: String, _ right: String = "", bold: Bool = false) {
-                if y > 740 { context.beginPage(); y = 40 }
+                if y > 700 { context.beginPage(); y = 40 }
                 let font = bold ? UIFont.boldSystemFont(ofSize: 14) : .systemFont(ofSize: 12)
                 let attributes: [NSAttributedString.Key: Any] =
                     [.font: font, .foregroundColor: UIColor.black]
@@ -44,8 +45,9 @@ func makeInvoice(_ job: Job, _ business: BusinessProfile) -> URL? {
                 line(text)
             }
             y += 20
-            line("Invoice \(number)", Date().formatted(date: .abbreviated, time: .omitted), bold: true)
-            line("Bill to: \(job.client)")
+            line("\(isEstimate ? "Estimate" : "Invoice") \(number)",
+                 Date().formatted(date: .abbreviated, time: .omitted), bold: true)
+            line("For: \(job.client)")
             if let address = job.address, !address.isEmpty { line(address) }
             line("Job: \(job.title)")
             y += 20
@@ -57,7 +59,7 @@ func makeInvoice(_ job: Job, _ business: BusinessProfile) -> URL? {
             line("Subtotal", money(labor + parts))
             line("Tax", money(tax))
             line("Total", money(labor + parts + tax), bold: true)
-            if job.paid == true { line("PAID", bold: true) }
+            if !isEstimate && job.paid == true { line("PAID", bold: true) }
         }
         return url
     } catch {

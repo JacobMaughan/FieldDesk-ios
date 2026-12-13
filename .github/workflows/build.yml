@@ -11,17 +11,18 @@ jobs:
       - run: brew install xcodegen && xcodegen generate
       - name: Build
         run: |
+          set -o pipefail
           xcodebuild -project FieldDesk.xcodeproj -scheme FieldDesk \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log \
+            || { echo "---- ERRORS ----"; grep -A3 "error:" build.log; exit 1; }
       - name: Package
         run: |
           APP=build/Build/Products/Release-iphoneos/FieldDesk.app
           FW=$(find build/Build/Products -type d -name 'AMSMB2*.framework' -not -path '*.app/*' | head -n 1)
           if [ -z "$FW" ]; then echo "AMSMB2 framework not found"; exit 1; fi
-          mkdir -p "$APP/Frameworks"
+          mkdir -p "$APP/Frameworks" Payload
           cp -R "$FW" "$APP/Frameworks/"
-          mkdir Payload
           cp -R "$APP" Payload/
           zip -r FieldDesk.ipa Payload
       - uses: actions/upload-artifact@v4

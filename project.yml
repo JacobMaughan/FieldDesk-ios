@@ -1,6 +1,4 @@
 name: FieldDesk
-options:
-  bundleIdPrefix: com.example
 packages:
   AMSMB2:
     url: https://github.com/amosavian/AMSMB2
@@ -10,15 +8,16 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
-    sources: [Sources]
+    sources: [Sources, Assets.xcassets]
     dependencies:
       - package: AMSMB2
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.fielddesk
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Syncs jobs with your file server."
-        MARKETING_VERSION: "0.2"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "0.3"
+        CURRENT_PROJECT_VERSION: "3"
         SWIFT_VERSION: "5.0"

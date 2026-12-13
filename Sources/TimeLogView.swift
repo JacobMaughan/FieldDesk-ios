@@ -18,8 +18,7 @@ struct TimeLogView: View {
                         Text(entry.displayName).font(.headline)
                         Text(entry.start.formatted(date: .abbreviated, time: .shortened))
                         Text(entry.end == nil ? "Still working"
-                             : String(format: "%.2f hours", entry.hours))
-                            .font(.caption)
+                             : String(format: "%.2f hours", entry.hours)).font(.caption)
                     }
                 }
                 .swipeActions {
@@ -34,8 +33,7 @@ struct TimeLogView: View {
         .navigationTitle("Time log")
         .toolbar {
             Button("Add entry") {
-                editing = TimeEntry(end: Date(), worker: deviceID,
-                    name: UserDefaults.standard.string(forKey: "workerName"))
+                editing = TimeEntry(end: Date(), worker: deviceID, name: myName)
             }
         }
         .sheet(item: $editing) { entry in
@@ -56,8 +54,7 @@ struct EntryEditor: View {
                     get: { entry.name ?? "" }, set: { entry.name = $0 }))
                 DatePicker("Start", selection: $entry.start)
                 Toggle("Still working", isOn: Binding(
-                    get: { entry.end == nil },
-                    set: { entry.end = $0 ? nil : Date() }))
+                    get: { entry.end == nil }, set: { entry.end = $0 ? nil : Date() }))
                 if entry.end != nil {
                     DatePicker("End", selection: Binding(
                         get: { entry.end ?? Date() }, set: { entry.end = $0 }))
