@@ -16,8 +16,13 @@ jobs:
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Package
         run: |
+          APP=build/Build/Products/Release-iphoneos/FieldDesk.app
+          FW=$(find build/Build/Products -type d -name 'AMSMB2*.framework' -not -path '*.app/*' | head -n 1)
+          if [ -z "$FW" ]; then echo "AMSMB2 framework not found"; exit 1; fi
+          mkdir -p "$APP/Frameworks"
+          cp -R "$FW" "$APP/Frameworks/"
           mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/FieldDesk.app Payload/
+          cp -R "$APP" Payload/
           zip -r FieldDesk.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
